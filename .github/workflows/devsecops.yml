@@ -28,8 +28,24 @@ jobs:
           java-version: '17'
           cache: maven
 
+      - name: Use a Maven Central mirror (avoids 429 rate limits)
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<'EOF'
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>Google Maven Central mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
       - name: Build and test
-        run: mvn -B verify
+        run: mvn -B -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.wagon.rto=60000 verify
 
       - name: SonarCloud analysis
         env:
