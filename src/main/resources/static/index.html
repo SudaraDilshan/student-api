@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OUSL Student Management</title>
+    <style>
+        :root {
+            --bg: #eef8f5;
+            --card: rgba(255, 255, 255, .86);
+            --panel: rgba(255, 255, 255, .72);
+            --text: #0f2620;
+            --muted: #5f7d75;
+            --line: #d9ebe5;
+            --primary: #0d9488;
+            --ok: #059669;
+            --err: #dc2626;
+            --warn: #d97706;
+            --soft: rgba(248, 253, 251, .92);
+            --shadow: 0 20px 50px rgba(6, 78, 59, .12);
+            --dot: rgba(13, 148, 136, .28);
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #04120f;
+                --card: rgba(16, 42, 37, .84);
+                --panel: rgba(10, 29, 25, .72);
+                --text: #dff5ef;
+                --muted: #8fb3aa;
+                --line: #1f4038;
+                --soft: rgba(9, 26, 23, .88);
+                --shadow: 0 20px 50px rgba(0, 0, 0, .5);
+                --dot: rgba(45, 212, 191, .28);
+            }
+        }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        html, body { overflow-x: hidden; }
+        ::selection { background: rgba(13, 148, 136, .25); }
+        body {
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 36px 16px 80px;
+            min-height: 100vh;
+        }
+
+        /* ---------- layered animated background ---------- */
+        .bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; }
+        .aurora {
+            position: absolute;
+            inset: -20%;
+            background:
+                radial-gradient(38% 38% at 18% 28%, rgba(13, 148, 136, .38), transparent 62%),
+                radial-gradient(34% 34% at 78% 22%, rgba(132, 204, 22, .26), transparent 62%),
+                radial-gradient(44% 44% at 58% 82%, rgba(14, 165, 233, .24), transparent 62%);
+            filter: blur(44px);
+            animation: auroraShift 20s ease-in-out infinite alternate;
+        }
+        @keyframes auroraShift {
+            from { transform: translate3d(-3%, -2%, 0) scale(1); }
+            to   { transform: translate3d(3%, 2%, 0) scale(1.12); }
+        }
+        .grid {
+            position: absolute;
+            inset: 0;
+            background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+            background-size: 24px 24px;
+            -webkit-mask-image: radial-gradient(ellipse 85% 70% at 50% 25%, #000 35%, transparent 100%);
+            mask-image: radial-gradient(ellipse 85% 70% at 50% 25%, #000 35%, transparent 100%);
+            opacity: .55;
+        }
+        .spot {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(420px circle at var(--px, 50%) var(--py, 30%), rgba(13, 148, 136, .14), transparent 70%);
+        }
+        .noise {
+            position: absolute;
+            inset: 0;
+            opacity: .035;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+        }
+
+        .page { max-width: 1080px; margin: 0 auto; }
+
+        /* ---------- hero ---------- */
+        .hero {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        .brand { display: flex; align-items: center; gap: 14px; }
+
+        /* 3D cube logo */
+        .cube-scene { width: 48px; height: 48px; perspective: 420px; flex: none; }
+        .cube {
+            position: relative;
+            width: 100%; height: 100%;
+            transform-style: preserve-3d;
+            animation: spinCube 16s linear infinite;
+        }
+        .face {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            border-radius: 8px;
+            color: #fff;
+            font-weight: 700;
+            font-size: 20px;
+            box-shadow: inset 0 0 22px rgba(255, 255, 255, .22);
+        }
+        .f-front  { transform: translateZ(24px); background: linear-gradient(135deg, #0d9488, #0e7490); }
+        .f-back   { transform: rotateY(180deg) translateZ(24px); background: linear-gradient(135deg, #0e7490, #0d9488); }
+        .f-right  { transform: rotateY(90deg) translateZ(24px); background: linear-gradient(135deg, #14b8a6, #84cc16); }
+        .f-left   { transform: rotateY(-90deg) translateZ(24px); background: linear-gradient(135deg, #115e59, #0d9488); }
+        .f-top    { transform: rotateX(90deg) translateZ(24px); background: linear-gradient(135deg, #2dd4bf, #14b8a6); }
+        .f-bottom { transform: rotateX(-90deg) translateZ(24px); background: linear-gradient(135deg, #134e4a, #0e7490); }
+        @keyframes spinCube {
+            from { transform: rotateX(-18deg) rotateY(0deg); }
+            to   { transform: rotateX(-18deg) rotateY(360deg); }
+        }
+
+        h1 {
+            font-size: 22px;
+            margin: 0;
+            letter-spacing: -.2px;
+            background: linear-gradient(90deg, var(--text) 0%, var(--primary) 22%, #84cc16 42%, var(--text) 62%, var(--text) 100%);
+            background-size: 220% 100%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            -webkit-text-fill-color: transparent;
+            animation: textShimmer 7s linear infinite;
+        }
+        @keyframes textShimmer { to { background-position: -220% 0; } }
+        .sub { color: var(--muted); margin: 2px 0 0; font-size: 13px; }
+
+        .stats { display: flex; gap: 10px; }
+        .stat {
+            background: var(--card);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 10px 18px;
+            text-align: center;
+            min-width: 84px;
+            transition: transform .25s ease, box-shadow .25s ease;
+        }
+        .stat:hover { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(6, 78, 59, .15); }
+        .stat b { display: block; font-size: 22px; line-height: 1.1; }
+        .stat small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
+
+        /* ---------- layout ---------- */
+        .layout { display: grid; gap: 20px; align-items: start; }
+        @media (min-width: 940px) { .layout { grid-template-columns: minmax(0, 1fr) 300px; } }
+
+        .card, .panel {
+            position: relative;
+            background: var(--card);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            box-shadow: var(--shadow);
+            animation: rise .5s cubic-bezier(.22, .61, .36, 1) both;
+        }
+        .card { padding: 24px; }
+        .panel { padding: 18px; background: var(--panel); }
+        .rail { display: grid; gap: 16px; }
+        @keyframes rise {
+            from { opacity: 0; transform: translateY(14px) scale(.985); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* cursor-following border glow */
+        .card::after, .panel::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            padding: 1px;
+            background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%),
+                        rgba(13, 148, 136, .65), rgba(132, 204, 22, .35) 35%, transparent 65%);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+                    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+                    mask-composite: exclude;
+            opacity: 0;
+            transition: opacity .3s ease;
+            pointer-events: none;
+        }
+        .card:hover::after, .panel:hover::after { opacity: 1; }
+
+        .card h2, .panel h3 {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .8px;
+            color: var(--muted);
+            margin: 0 0 12px;
+        }
+
+        /* ---------- form ---------- */
+        form { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+        .field { flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+        .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+        .field input {
+            width: 100%;
+            padding: 11px 13px;
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            font-size: 14px;
+            font-family: inherit;
+            background: var(--soft);
+            color: var(--text);
+            outline: none;
+            transition: border-color .15s, box-shadow .15s, transform .15s;
+        }
+        .field input:focus, #search:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(13, 148, 136, .18), 0 6px 14px rgba(13, 148, 136, .15);
+            transform: translateY(-1px);
+        }
+        .form-actions { flex: 1 0 100%; display: flex; gap: 10px; margin-top: 2px; }
+
+        button {
+            position: relative;
+            overflow: hidden;
+            padding: 11px 18px;
+            border: 0;
+            border-radius: 9px;
+            background: linear-gradient(180deg, #2dd4bf, #0d9488);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #0f766e, 0 8px 16px rgba(13, 148, 136, .3);
+            transition: transform .08s ease, box-shadow .08s ease, filter .15s, opacity .15s;
+        }
+        button:hover { filter: brightness(1.06); }
+        button:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #0f766e, 0 3px 8px rgba(13, 148, 136, .25);
+        }
+        button:disabled { opacity: .65; cursor: progress; filter: none; }
+        button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+        button.ghost {
+            background: transparent;
+            color: var(--muted);
+            border: 1px solid var(--line);
+            box-shadow: none;
+        }
+        button.ghost:hover { background: var(--soft); color: var(--text); }
+        button.ghost:active { transform: translateY(1px); }
+
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .45);
+            transform: scale(0);
+            animation: ripple .6s ease-out forwards;
+            pointer-events: none;
+        }
+        .ripple.dark { background: rgba(13, 148, 136, .18); }
+        @keyframes ripple { to { transform: scale(1); opacity: 0; } }
+
+        #submitBtn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 13px 18px;
+            font-size: 15px;
+        }
+        #submitBtn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%);
+            transform: translateX(-130%);
+            animation: sheen 5s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes sheen {
+            0%, 55% { transform: translateX(-130%); }
+            100%    { transform: translateX(130%); }
+        }
+        #submitBtn .ico, #submitBtn .lbl { position: relative; z-index: 1; }
+        #submitBtn .ico {
+            display: inline-grid;
+            place-items: center;
+            width: 20px; height: 20px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, .22);
+            font-size: 14px;
+            line-height: 1;
+        }
+        button.cancel {
+            display: none;
+            background: #6f8a83;
+            box-shadow: 0 4px 0 #526862;
+            align-items: center;
+        }
+        button.cancel:active { box-shadow: 0 1px 0 #526862; }
+
+        .form-hint { font-size: 12px; color: var(--warn); min-height: 16px; margin: 8px 0 12px; }
+
+        /* tooltips */
+        [data-tip]::after {
+            content: attr(data-tip);
+            position: absolute;
+            bottom: calc(100% + 8px);
+            left: 50%;
+            transform: translate(-50%, 4px);
+            background: var(--text);
+            color: var(--bg);
+            padding: 5px 9px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .15s ease, transform .15s ease;
+            z-index: 6;
+        }
+        [data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); }
+
+        /* ---------- toolbar / chips ---------- */
+        .toolbar { display: flex; gap: 10px; margin: 4px 0 10px; flex-wrap: wrap; }
+        .search-wrap { position: relative; flex: 1 1 220px; display: flex; }
+        .search-ico {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px; height: 16px;
+            color: var(--muted);
+            pointer-events: none;
+        }
+        #search {
+            width: 100%;
+            padding: 11px 13px 11px 36px;
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            font-size: 14px;
+            font-family: inherit;
+            background: var(--soft);
+            color: var(--text);
+            outline: none;
+            transition: border-color .15s, box-shadow .15s, transform .15s;
+        }
+
+        .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            border-radius: 99px;
+            border: 1px solid rgba(13, 148, 136, .35);
+            background: rgba(13, 148, 136, .1);
+            color: var(--primary);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .chip:hover { background: rgba(13, 148, 136, .18); }
+        .chip span { opacity: .6; }
+
+        /* ---------- bulk bar ---------- */
+        .bulk {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 0 14px;
+            max-height: 0;
+            overflow: hidden;
+            opacity: 0;
+            border-radius: 10px;
+            background: rgba(13, 148, 136, .08);
+            border: 1px solid transparent;
+            transition: max-height .25s ease, opacity .2s ease, padding .25s ease, margin .25s ease;
+            font-size: 13px;
+            margin-bottom: 0;
+        }
+        .bulk.show {
+            max-height: 70px;
+            opacity: 1;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            border-color: rgba(13, 148, 136, .2);
+        }
+        .bulk .spacer { flex: 1; }
+        .bulk button { padding: 7px 12px; font-size: 12px; box-shadow: none; }
+        .bulk button.danger { background: var(--err); }
+        .bulk button.danger:active { transform: translateY(1px); }
+
+        /* ---------- table ---------- */
+        .table-wrap {
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            overflow: hidden;
+            background: var(--soft);
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+        th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+        thead th {
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .7px;
+            user-select: none;
+        }
+        th.sortable { cursor: pointer; transition: color .15s; }
+        th.sortable:hover { color: var(--text); }
+        th.sortable .arrow { display: inline-block; width: 10px; opacity: .35; transition: opacity .15s; }
+        th.sortable:hover .arrow { opacity: .8; }
+        th.sortable.on .arrow { opacity: 1; color: var(--primary); }
+
+        tbody tr:last-child td { border-bottom: 0; }
+        tbody tr { transition: background .15s, box-shadow .15s; }
+        tbody tr:hover { background: rgba(13, 148, 136, .06); box-shadow: inset 3px 0 0 var(--primary); }
+        tbody tr.editing { background: rgba(217, 119, 6, .08); box-shadow: inset 3px 0 0 var(--warn); }
+
+        th:nth-child(1), td:nth-child(1) { width: 40px; }
+        th:nth-child(2), td:nth-child(2) { width: 40px; color: var(--muted); font-variant-numeric: tabular-nums; }
+        th:nth-child(5), td:nth-child(5) { width: 156px; white-space: nowrap; text-align: right; }
+        td:nth-child(3), td:nth-child(4) { overflow-wrap: anywhere; }
+
+        input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+
+        .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .avatar {
+            flex: none;
+            width: 30px; height: 30px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            font-size: 11px;
+            font-weight: 700;
+            color: #fff;
+            background: linear-gradient(135deg, hsl(var(--h) 72% 52%), hsl(calc(var(--h) + 45) 72% 44%));
+            box-shadow: 0 3px 8px hsl(var(--h) 60% 40% / .35);
+        }
+        .who-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+
+        button.small { padding: 6px 12px; font-size: 12px; border-radius: 7px; box-shadow: none; }
+        button.edit {
+            background: transparent;
+            color: var(--warn);
+            border: 1px solid currentColor;
+            box-shadow: none;
+        }
+        button.edit:hover { background: rgba(217, 119, 6, .12); }
+        button.edit:active { transform: translateY(1px); box-shadow: none; }
+        button.del {
+            background: transparent;
+            color: var(--err);
+            border: 1px solid currentColor;
+            box-shadow: none;
+            min-width: 62px;
+            transition: background .15s, color .15s;
+        }
+        button.del:hover { background: rgba(220, 38, 38, .1); }
+        button.del.armed { background: var(--err); color: #fff; }
+        button.del:active { transform: translateY(1px); box-shadow: none; }
+        td:nth-child(5) button + button { margin-left: 6px; }
+
+        .empty { color: var(--muted); text-align: center; padding: 40px 12px; }
+        .empty svg { opacity: .5; margin-bottom: 8px; }
+        .empty b { display: block; font-size: 15px; margin-bottom: 4px; color: var(--text); }
+
+        /* skeleton loading */
+        .sk {
+            display: block;
+            height: 11px;
+            border-radius: 6px;
+            background: linear-gradient(90deg, var(--line) 25%, rgba(148, 163, 184, .4) 50%, var(--line) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.3s linear infinite;
+        }
+        .sk.avatar-sk { width: 30px; height: 30px; border-radius: 50%; }
+        .sk.short { width: 60%; }
+        .sk.btn { width: 60px; height: 22px; margin-left: auto; }
+        @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+        /* ---------- 3D isometric bar chart ---------- */
+        .chart3d {
+            display: flex;
+            align-items: stretch;
+            gap: 12px;
+            height: 182px;
+            padding: 30px 12px 8px;
+            margin-bottom: 8px;
+            border-radius: 12px;
+            background: linear-gradient(180deg, transparent, rgba(5, 150, 105, .07));
+            border-bottom: 1px solid var(--line);
+        }
+        .bar-col {
+            flex: 1 1 0;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            border-radius: 8px;
+            padding: 0 3px 2px;
+            cursor: pointer;
+            transition: background .15s, opacity .25s;
+        }
+        .bar-col:hover, .bar-col.hover { background: rgba(5, 150, 105, .09); }
+        .bar-col:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+        .bar-col.active { background: rgba(5, 150, 105, .14); }
+        .bar-col.dim { opacity: .35; }
+        .bar-slot {
+            position: relative;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .bar3d {
+            position: relative;
+            width: 100%;
+            max-width: 32px;
+            height: var(--h, 40%);
+            background: var(--c, #0d9488);
+            border-radius: 1px;
+            animation: barGrow .8s cubic-bezier(.22, .61, .36, 1) both;
+            transition: filter .2s, transform .2s;
+            transform-origin: bottom;
+        }
+        .bar-col:hover .bar3d { filter: brightness(1.12); transform: scaleX(1.06); }
+        @keyframes barGrow { from { height: 0; } }
+        .bar-name {
+            margin-top: 7px;
+            text-align: center;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .4px;
+            text-transform: uppercase;
+            color: var(--muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: color .15s;
+        }
+        .bar-col:hover .bar-name, .bar-col.active .bar-name { color: var(--primary); }
+        .chart-cap {
+            min-height: 15px;
+            margin: 0 0 8px;
+            text-align: center;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--muted);
+            overflow-wrap: anywhere;
+            transition: color .15s;
+        }
+        .chart-cap.on { color: var(--primary); }
+
+        .bar3d::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: -9px;
+            width: 100%;
+            height: 9px;
+            background: linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, .5)), var(--c);
+            transform: skewX(-45deg);
+            transform-origin: bottom left;
+        }
+        .bar3d::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 100%;
+            width: 9px;
+            height: 100%;
+            background: linear-gradient(rgba(0, 0, 0, .3), rgba(0, 0, 0, .3)), var(--c);
+            transform: skewY(-45deg);
+            transform-origin: top left;
+        }
+        .bar-val {
+            position: absolute;
+            left: 50%;
+            top: -30px;
+            transform: translateX(-40%);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text);
+            font-variant-numeric: tabular-nums;
+        }
+        .chart-empty { color: var(--muted); font-size: 13px; margin: auto; }
+
+        /* ---------- legend ---------- */
+        .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+        .legend li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+        .legend li:hover, .legend li.hover { background: rgba(5, 150, 105, .1); }
+        .legend li.active { background: rgba(5, 150, 105, .16); font-weight: 700; }
+        .legend .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px rgba(148, 163, 184, .14); }
+        .legend .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .legend .num { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .legend .num b { color: var(--text); font-weight: 700; }
+        .legend-empty { color: var(--muted); font-size: 13px; padding: 6px 8px; }
+
+        /* ---------- big 3D avatar ---------- */
+        .avatar-panel { overflow: hidden; }
+        .avatar3d[data-skin="0"] {
+            --s1: #ccfbf1; --s2: #5eead4; --s3: #14b8a6; --s4: #115e59;
+            --r1: rgba(45, 212, 191, .95); --r2: rgba(132, 204, 22, .75); --sh: rgba(6, 78, 59, .45);
+        }
+        .avatar3d[data-skin="1"] {
+            --s1: #ede9fe; --s2: #c4b5fd; --s3: #8b5cf6; --s4: #4c1d95;
+            --r1: rgba(167, 139, 250, .95); --r2: rgba(244, 114, 182, .75); --sh: rgba(76, 29, 149, .45);
+        }
+        .avatar3d[data-skin="2"] {
+            --s1: #ffedd5; --s2: #fdba74; --s3: #f97316; --s4: #7c2d12;
+            --r1: rgba(251, 146, 60, .95); --r2: rgba(250, 204, 21, .75); --sh: rgba(124, 45, 18, .45);
+        }
+        .avatar3d {
+            position: relative;
+            width: 200px;
+            height: 190px;
+            margin: 4px auto 10px;
+            perspective: 620px;
+        }
+        .av-head {
+            position: absolute;
+            left: 43px;
+            top: 28px;
+            width: 114px;
+            height: 114px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 32% 26%, var(--s1) 0%, var(--s2) 30%, var(--s3) 58%, var(--s4) 100%);
+            box-shadow:
+                inset -14px -18px 30px rgba(4, 47, 42, .5),
+                inset 12px 14px 26px rgba(255, 255, 255, .38),
+                0 24px 44px rgba(6, 78, 59, .38);
+            animation: bob 3.8s ease-in-out infinite;
+        }
+        .av-head::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, transparent 0 55%, rgba(255, 255, 255, .35) 72%, transparent 88%);
+            mix-blend-mode: screen;
+            animation: sheenSpin 6s linear infinite;
+        }
+        @keyframes sheenSpin { to { transform: rotate(360deg); } }
+        @keyframes bob {
+            0%, 100% { transform: translateY(0) rotateZ(0deg); }
+            50%      { transform: translateY(-9px) rotateZ(-2deg); }
+        }
+        .av-eye {
+            position: absolute;
+            top: 39px;
+            width: 18px;
+            height: 22px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow:
+                inset 0 -4px 0 rgba(4, 47, 42, .14),
+                inset 0 4px 5px rgba(4, 47, 42, .2);
+            animation: blink 4.6s infinite;
+            transform-origin: center;
+            z-index: 2;
+        }
+        .av-eye::after {
+            content: '';
+            position: absolute;
+            inset: 5px 4px 3px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 34% 30%, #fff 0 2.2px, #052e2b 3px);
+            transform: translate(var(--ex, 0px), var(--ey, 0px));
+            transition: transform .12s ease-out;
+        }
+        .av-eye.l { left: 27px; }
+        .av-eye.r { right: 27px; }
+        @keyframes blink {
+            0%, 92%, 100% { transform: scaleY(1); }
+            95%           { transform: scaleY(.12); }
+        }
+        .av-mouth {
+            position: absolute;
+            left: 50%;
+            bottom: 22px;
+            width: 32px;
+            height: 16px;
+            margin-left: -16px;
+            border: 0;
+            border-bottom: 3.5px solid rgba(4, 47, 42, .6);
+            border-radius: 0 0 50% 50%;
+            z-index: 2;
+            transition: all .25s ease;
+        }
+        .av-brow {
+            position: absolute;
+            top: 29px;
+            width: 19px;
+            height: 5px;
+            border-radius: 99px;
+            background: rgba(4, 47, 42, .42);
+            z-index: 2;
+            transition: transform .25s ease;
+        }
+        .av-brow.l { left: 28px; transform: rotate(-7deg); }
+        .av-brow.r { right: 28px; transform: rotate(7deg); }
+        .av-nose {
+            position: absolute;
+            left: 50%;
+            top: 66px;
+            width: 9px;
+            height: 6px;
+            margin-left: -4.5px;
+            border-radius: 50%;
+            background: rgba(4, 47, 42, .16);
+            z-index: 2;
+        }
+        .av-ring {
+            position: absolute;
+            left: 20px;
+            top: 12px;
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            border-top-color: var(--r1);
+            border-right-color: var(--r2);
+            transform: rotateX(72deg);
+            animation: ringSpin 6s linear infinite;
+        }
+        .av-ring.r2 {
+            left: 34px;
+            top: 26px;
+            width: 132px;
+            height: 132px;
+            border-top-color: var(--r2);
+            border-right-color: var(--r1);
+            opacity: .75;
+            transform: rotateX(72deg) rotateZ(60deg);
+            animation-duration: 9s;
+            animation-direction: reverse;
+        }
+        @keyframes ringSpin { to { transform: rotateX(72deg) rotateZ(360deg); } }
+        .av-shadow {
+            position: absolute;
+            left: 50%;
+            bottom: 4px;
+            width: 92px;
+            height: 16px;
+            margin-left: -46px;
+            border-radius: 50%;
+            background: radial-gradient(ellipse, var(--sh), transparent 70%);
+            filter: blur(3px);
+            animation: shadowPulse 3.8s ease-in-out infinite;
+        }
+        @keyframes shadowPulse {
+            0%, 100% { transform: scale(1); opacity: .85; }
+            50%      { transform: scale(.85); opacity: .5; }
+        }
+        .av-orb {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #a7f3d0, #0d9488 70%);
+            box-shadow: 0 0 12px rgba(45, 212, 191, .8);
+            animation: orbFloat 5s ease-in-out infinite;
+        }
+        .av-orb.o1 { left: 12px; top: 60px; animation-delay: -1s; }
+        .av-orb.o2 { right: 14px; top: 84px; width: 7px; height: 7px; animation-delay: -2.6s; }
+        .av-orb.o3 { left: 52px; bottom: 26px; width: 6px; height: 6px; animation-delay: -3.8s; }
+        @keyframes orbFloat {
+            0%, 100% { transform: translateY(0) scale(1); opacity: .75; }
+            50%      { transform: translateY(-12px) scale(1.25); opacity: 1; }
+        }
+
+        /* ---------- avatar panel extras ---------- */
+        .avatar-panel { overflow: hidden; }
+        .poke .av-head { animation: bob 3.8s ease-in-out infinite, poke .55s ease; }
+        @keyframes poke {
+            0%, 100% { transform: translateY(0) scale(1); }
+            45%      { transform: translateY(-13px) scale(1.06); }
+        }
+
+        .avatar3d { cursor: pointer; user-select: none; }
+        .avatar3d::before {
+            content: '';
+            position: absolute;
+            inset: 18px 26px;
+            border-radius: 50%;
+            background: radial-gradient(circle, var(--r1), transparent 70%);
+            filter: blur(20px);
+            opacity: 0;
+            transition: opacity .35s ease;
+        }
+        .avatar3d:hover::before { opacity: .4; }
+        .avatar3d:hover .av-head { filter: brightness(1.07); }
+        .wink .av-eye { animation: wink .55s ease; }
+        @keyframes wink {
+            0%, 100% { transform: scaleY(1); }
+            45%      { transform: scaleY(.1); }
+        }
+
+        /* ---------- toast ---------- */
+        #toast {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            padding: 12px 18px;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            box-shadow: 0 10px 24px rgba(2, 6, 23, .3);
+            opacity: 0;
+            transform: translateY(14px) scale(.96);
+            pointer-events: none;
+            transition: opacity .2s, transform .2s;
+            background: var(--ok);
+        }
+        #toast.show { opacity: 1; transform: translateY(0) scale(1); }
+        #toast.err { background: var(--err); }
+        .toast-bar {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            height: 3px;
+            width: 100%;
+            background: rgba(255, 255, 255, .55);
+            transform-origin: left;
+            animation: toastBar 2.6s linear forwards;
+        }
+        @keyframes toastBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+        @media (max-width: 620px) {
+            th:nth-child(5), td:nth-child(5) { width: 118px; }
+            th:nth-child(2), td:nth-child(2) { display: none; }
+            .stat { padding: 8px 12px; min-width: 70px; }
+            .chart3d { gap: 16px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: .001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .001ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="bg" aria-hidden="true">
+    <div class="aurora"></div>
+    <div class="grid"></div>
+    <div class="spot"></div>
+    <div class="noise"></div>
+</div>
+
+<div class="page">
+
+    <header class="hero">
+        <div class="brand">
+            <div class="cube-scene" aria-hidden="true">
+                <div class="cube">
+                    <span class="face f-front">S</span>
+                    <span class="face f-back">S</span>
+                    <span class="face f-right"></span>
+                    <span class="face f-left"></span>
+                    <span class="face f-top"></span>
+                    <span class="face f-bottom"></span>
+                </div>
+            </div>
+            <div>
+                <h1>Student Management</h1>
+                <p class="sub">Spring Boot REST API &middot; Amazon RDS PostgreSQL</p>
+            </div>
+        </div>
+        <div class="stats">
+            <div class="stat"><b id="totalCount">0</b><small>students</small></div>
+            <div class="stat"><b id="courseCount">0</b><small>courses</small></div>
+        </div>
+    </header>
+
+    <div class="layout">
+        <main class="card">
+            <h2 id="formTitle">Add a student</h2>
+            <form id="addForm">
+                <div class="field">
+                    <label for="name">Student name</label>
+                    <input type="text" id="name" placeholder="e.g. Nimal Perera" required maxlength="100">
+                </div>
+                <div class="field">
+                    <label for="course">Course</label>
+                    <input type="text" id="course" placeholder="e.g. EEI6369 Cloud Computing" required maxlength="100">
+                </div>
+                <div class="form-actions">
+                    <button type="submit" id="submitBtn">
+                        <span class="ico" id="submitIcon">+</span>
+                        <span class="lbl" id="submitLabel">Add Student</span>
+                    </button>
+                    <button type="button" class="cancel" id="cancelBtn">Cancel</button>
+                </div>
+            </form>
+            <div class="form-hint" id="formHint"></div>
+
+            <div class="toolbar">
+                <div class="search-wrap">
+                    <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <input type="text" id="search" placeholder="Search name or course  ( / )" oninput="render()">
+                </div>
+                <button type="button" class="ghost" data-tip="Reload from database" onclick="load()">Refresh</button>
+                <button type="button" class="ghost" data-tip="Download all students" onclick="exportCsv()">CSV</button>
+            </div>
+
+            <div class="chips" id="chips"></div>
+
+            <div class="bulk" id="bulkBar">
+                <b id="selCount">0</b><span>selected</span>
+                <div class="spacer"></div>
+                <button type="button" class="ghost" onclick="clearSelection()">Clear</button>
+                <button type="button" class="danger" id="bulkDelete" onclick="deleteSelected()">Delete selected</button>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th><input type="checkbox" id="selectAll" onchange="toggleAll(this.checked)"></th>
+                        <th>#</th>
+                        <th class="sortable" data-key="name" onclick="sortBy('name')">Name <span class="arrow">&#8597;</span></th>
+                        <th class="sortable" data-key="course" onclick="sortBy('course')">Course <span class="arrow">&#8597;</span></th>
+                        <th>Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody id="rows"></tbody>
+                </table>
+            </div>
+        </main>
+
+        <aside class="rail">
+            <section class="panel">
+                <h3>Course breakdown</h3>
+                <div class="chart3d" id="chart3d"></div>
+                <p class="chart-cap" id="chartCap"></p>
+                <ul class="legend" id="legend"></ul>
+            </section>
+
+            <section class="panel avatar-panel">
+                <div class="avatar3d" id="avatar3d" data-skin="0" role="img" aria-label="Animated 3D avatar">
+                    <div class="av-ring"></div>
+                    <div class="av-ring r2"></div>
+                    <div class="av-head">
+                        <span class="av-brow l"></span>
+                        <span class="av-brow r"></span>
+                        <span class="av-eye l"></span>
+                        <span class="av-eye r"></span>
+                        <span class="av-nose"></span>
+                        <span class="av-mouth"></span>
+                    </div>
+                    <span class="av-orb o1"></span>
+                    <span class="av-orb o2"></span>
+                    <span class="av-orb o3"></span>
+                    <div class="av-shadow"></div>
+                </div>
+            </section>
+        </aside>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+    const rows = document.getElementById('rows');
+    const form = document.getElementById('addForm');
+    const nameInput = document.getElementById('name');
+    const courseInput = document.getElementById('course');
+    const submitBtn = document.getElementById('submitBtn');
+    const submitIcon = document.getElementById('submitIcon');
+    const submitLabel = document.getElementById('submitLabel');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const searchInput = document.getElementById('search');
+    const formTitle = document.getElementById('formTitle');
+    const formHint = document.getElementById('formHint');
+    const toast = document.getElementById('toast');
+    const totalCount = document.getElementById('totalCount');
+    const courseCount = document.getElementById('courseCount');
+    const chart3d = document.getElementById('chart3d');
+    const chartCap = document.getElementById('chartCap');
+    const legend = document.getElementById('legend');
+    const chips = document.getElementById('chips');
+    const bulkBar = document.getElementById('bulkBar');
+    const selCount = document.getElementById('selCount');
+    const selectAll = document.getElementById('selectAll');
+    const bulkDelete = document.getElementById('bulkDelete');
+    const avatar3d = document.getElementById('avatar3d');
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let students = [];
+    let editingId = null;
+    let toastTimer = null;
+    let sortKey = null;
+    let sortDir = 1;
+    let courseFilter = null;
+    const selected = new Set();
+
+    /* ---------- helpers ---------- */
+    function showToast(text, ok = true) {
+        toast.className = ok ? 'show' : 'show err';
+        toast.innerHTML = '<span class="toast-msg"></span><span class="toast-bar"></span>';
+        toast.querySelector('.toast-msg').textContent = text;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toast.className = ''; }, 2600);
+    }
+
+    function hueOf(text) {
+        let h = 0;
+        for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) % 360;
+        return h;
+    }
+
+    function colorOf(course) {
+        const h = 122 + (hueOf(course) % 40);   /* 122-161: green to teal-green */
+        return 'hsl(' + h + ' 62% 45%)';
+    }
+
+    function initialsOf(name) {
+        return name.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+    }
+
+    /* ---------- pointer effects ---------- */
+    window.addEventListener('pointermove', (e) => {
+        const root = document.documentElement;
+        root.style.setProperty('--px', e.clientX + 'px');
+        root.style.setProperty('--py', e.clientY + 'px');
+
+        const r = avatar3d.getBoundingClientRect();
+        const dx = e.clientX - (r.left + r.width / 2);
+        const dy = e.clientY - (r.top + r.height / 2);
+        const dist = Math.hypot(dx, dy) || 1;
+        const k = Math.min(dist / 150, 1) * 4;
+        avatar3d.style.setProperty('--ex', (dx / dist * k).toFixed(2) + 'px');
+        avatar3d.style.setProperty('--ey', (dy / dist * k).toFixed(2) + 'px');
+    }, { passive: true });
+
+    function replay(el, cls, ms) {
+        el.classList.remove(cls);
+        void el.offsetWidth;
+        el.classList.add(cls);
+        setTimeout(() => el.classList.remove(cls), ms);
+    }
+
+    avatar3d.addEventListener('click', () => {
+        replay(avatar3d, 'wink', 600);
+        replay(avatar3d, 'poke', 600);
+    });
+
+
+    document.querySelectorAll('.card, .panel').forEach(el => {
+        el.addEventListener('pointermove', (e) => {
+            const r = el.getBoundingClientRect();
+            el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+            el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+        }, { passive: true });
+    });
+
+    document.addEventListener('pointerdown', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn || reduceMotion) return;
+        const r = btn.getBoundingClientRect();
+        const size = Math.max(r.width, r.height) * 2;
+        const ripple = document.createElement('span');
+        ripple.className = 'ripple' + (btn.classList.contains('ghost') || btn.classList.contains('edit') ||
+            btn.classList.contains('del') ? ' dark' : '');
+        ripple.style.width = ripple.style.height = size + 'px';
+        ripple.style.left = (e.clientX - r.left - size / 2) + 'px';
+        ripple.style.top = (e.clientY - r.top - size / 2) + 'px';
+        btn.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 600);
+    });
+
+    /* ---------- data ---------- */
+    async function load() {
+        renderSkeleton();
+        const res = await fetch('/api/students', { cache: 'no-store' });
+        if (!res.ok) {
+            rows.innerHTML = '<tr><td colspan="5" class="empty"><b>Could not load students</b>HTTP ' + res.status + ' &middot; check that the API and database are running.</td></tr>';
+            showToast('Failed to load students: HTTP ' + res.status, false);
+            return;
+        }
+        students = await res.json();
+        const ids = new Set(students.map(s => s.id));
+        for (const id of [...selected]) if (!ids.has(id)) selected.delete(id);
+        render();
+        renderBreakdown();
+    }
+
+    /* ---------- filtering & sorting ---------- */
+    function filtered() {
+        const q = searchInput.value.trim().toLowerCase();
+        let list = students.filter(s =>
+            (!courseFilter || s.course === courseFilter) &&
+            (s.name.toLowerCase().includes(q) || s.course.toLowerCase().includes(q))
+        );
+        if (sortKey) {
+            list = [...list].sort((a, b) =>
+                String(a[sortKey]).localeCompare(String(b[sortKey]), undefined, { sensitivity: 'base' }) * sortDir
+            );
+        }
+        return list;
+    }
+
+    function sortBy(key) {
+        if (sortKey === key) sortDir = -sortDir;
+        else { sortKey = key; sortDir = 1; }
+        render();
+    }
+
+    function toggleCourse(course) {
+        courseFilter = courseFilter === course ? null : course;
+        render();
+    }
+
+    function clearFilters() {
+        courseFilter = null;
+        searchInput.value = '';
+        render();
+    }
+
+    /* ---------- selection ---------- */
+    function toggleSelect(id, checked) {
+        if (checked) selected.add(id); else selected.delete(id);
+        render();
+    }
+
+    function toggleAll(checked) {
+        for (const s of filtered()) {
+            if (checked) selected.add(s.id); else selected.delete(s.id);
+        }
+        render();
+    }
+
+    function clearSelection() {
+        selected.clear();
+        render();
+    }
+
+    async function deleteSelected() {
+        if (bulkDelete.dataset.armed !== '1') {
+            bulkDelete.dataset.armed = '1';
+            bulkDelete.textContent = 'Click again to confirm';
+            setTimeout(() => {
+                bulkDelete.dataset.armed = '';
+                bulkDelete.textContent = 'Delete selected';
+            }, 3000);
+            return;
+        }
+        const ids = [...selected];
+        bulkDelete.dataset.armed = '';
+        bulkDelete.textContent = 'Delete selected';
+        let ok = 0;
+        for (const id of ids) {
+            const res = await fetch('/api/students/' + id, { method: 'DELETE' });
+            if (res.ok) ok++;
+        }
+        selected.clear();
+        showToast(ok + ' of ' + ids.length + ' deleted', ok === ids.length);
+        load();
+    }
+
+    /* ---------- rendering ---------- */
+    function renderSkeleton() {
+        rows.innerHTML = Array.from({ length: 4 }).map(() =>
+            '<tr>' +
+            '<td><span class="sk" style="width:16px"></span></td>' +
+            '<td><span class="sk" style="width:14px"></span></td>' +
+            '<td><div class="who"><span class="sk avatar-sk"></span><span class="sk short"></span></div></td>' +
+            '<td><span class="sk short"></span></td>' +
+            '<td><span class="sk btn"></span></td>' +
+            '</tr>'
+        ).join('');
+    }
+
+    function render() {
+        const visible = filtered();
+
+        totalCount.textContent = students.length;
+        courseCount.textContent = new Set(students.map(s => s.course)).size;
+
+        document.querySelectorAll('th.sortable').forEach(th => {
+            const on = th.dataset.key === sortKey;
+            th.classList.toggle('on', on);
+            th.querySelector('.arrow').innerHTML = on ? (sortDir === 1 ? '&#8593;' : '&#8595;') : '&#8597;';
+        });
+
+        renderChips();
+        renderSelection(visible);
+        updateFilterHighlights();
+
+        rows.innerHTML = '';
+        if (visible.length === 0) {
+            const icon = '<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 14h8"/></svg>';
+            rows.innerHTML = students.length === 0
+                ? '<tr><td colspan="5" class="empty">' + icon + '<b>No students yet</b>Add your first student using the form above.</td></tr>'
+                : '<tr><td colspan="5" class="empty">' + icon + '<b>No matches</b>Nothing matches the current search or filter.</td></tr>';
+            return;
+        }
+
+        visible.forEach((s, index) => {
+            const tr = document.createElement('tr');
+            if (editingId === s.id) tr.className = 'editing';
+
+            const checkTd = document.createElement('td');
+            const check = document.createElement('input');
+            check.type = 'checkbox';
+            check.checked = selected.has(s.id);
+            check.onchange = () => toggleSelect(s.id, check.checked);
+            checkTd.appendChild(check);
+
+            const idxTd = document.createElement('td');
+            idxTd.textContent = index + 1;
+
+            const nameTd = document.createElement('td');
+            const who = document.createElement('div');
+            who.className = 'who';
+            const avatar = document.createElement('span');
+            avatar.className = 'avatar';
+            avatar.style.setProperty('--h', hueOf(s.name));
+            avatar.textContent = initialsOf(s.name);
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'who-name';
+            nameSpan.textContent = s.name;
+            who.append(avatar, nameSpan);
+            nameTd.appendChild(who);
+
+            const courseTd = document.createElement('td');
+            courseTd.textContent = s.course;
+
+            const actions = document.createElement('td');
+
+            const editBtn = document.createElement('button');
+            editBtn.className = 'edit small';
+            editBtn.textContent = 'Edit';
+            editBtn.onclick = () => startEdit(s);
+
+            const delBtn = document.createElement('button');
+            delBtn.className = 'del small';
+            delBtn.textContent = 'Delete';
+            delBtn.onclick = () => {
+                if (delBtn.dataset.armed === '1') { remove(s.id); return; }
+                delBtn.dataset.armed = '1';
+                delBtn.classList.add('armed');
+                delBtn.textContent = 'Sure?';
+                setTimeout(() => {
+                    delBtn.dataset.armed = '';
+                    delBtn.classList.remove('armed');
+                    delBtn.textContent = 'Delete';
+                }, 3000);
+            };
+
+            actions.append(editBtn, delBtn);
+            tr.append(checkTd, idxTd, nameTd, courseTd, actions);
+            rows.appendChild(tr);
+        });
+    }
+
+    function renderChips() {
+        chips.innerHTML = '';
+        const add = (label, onClear) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'chip';
+            b.innerHTML = label + ' <span>&#10005;</span>';
+            b.onclick = onClear;
+            chips.appendChild(b);
+        };
+        if (courseFilter) add('Course: ' + courseFilter, () => toggleCourse(courseFilter));
+        if (searchInput.value.trim()) add('Search: ' + searchInput.value.trim(), clearFilters);
+    }
+
+    function renderSelection(visible) {
+        const ids = visible.map(s => s.id);
+        const picked = ids.filter(id => selected.has(id));
+        selectAll.checked = ids.length > 0 && picked.length === ids.length;
+        selectAll.indeterminate = picked.length > 0 && picked.length < ids.length;
+        selCount.textContent = selected.size;
+        bulkBar.classList.toggle('show', selected.size > 0);
+    }
+
+    function updateFilterHighlights() {
+        legend.querySelectorAll('li[data-course]').forEach(li => {
+            li.classList.toggle('active', li.dataset.course === courseFilter);
+        });
+        chart3d.querySelectorAll('.bar-col').forEach(col => {
+            col.classList.toggle('active', col.dataset.course === courseFilter);
+            col.classList.toggle('dim', courseFilter !== null && col.dataset.course !== courseFilter);
+            col.setAttribute('aria-pressed', col.dataset.course === courseFilter ? 'true' : 'false');
+        });
+        chartCap.textContent = courseFilter ? 'Filtered: ' + courseFilter
+            : (students.length ? 'Click here to filter' : '');
+        chartCap.classList.toggle('on', courseFilter !== null);
+    }
+
+    function setHoverCourse(course) {
+        legend.querySelectorAll('li[data-course]').forEach(li => {
+            li.classList.toggle('hover', course !== null && li.dataset.course === course);
+        });
+        chart3d.querySelectorAll('.bar-col').forEach(col => {
+            col.classList.toggle('hover', course !== null && col.dataset.course === course);
+        });
+        chartCap.textContent = course || (courseFilter ? 'Filtered: ' + courseFilter
+            : (students.length ? 'Click here to filter' : ''));
+        chartCap.classList.toggle('on', !!course || courseFilter !== null);
+    }
+
+    /* ---------- 3D bar chart + legend ---------- */
+    function renderBreakdown() {
+        const counts = new Map();
+        for (const s of students) counts.set(s.course, (counts.get(s.course) || 0) + 1);
+        const total = students.length;
+
+        if (counts.size === 0) {
+            chart3d.innerHTML = '<span class="chart-empty">No courses yet.</span>';
+            legend.innerHTML = '<li class="legend-empty">Add a student to see the split.</li>';
+            return;
+        }
+
+        const entries = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+        const max = entries[0][1];
+        const shown = entries.slice(0, 5);
+
+        chart3d.innerHTML = '';
+
+        for (const [course, n] of shown) {
+            const col = document.createElement('div');
+            col.className = 'bar-col';
+            col.dataset.course = course;
+            col.tabIndex = 0;
+            col.setAttribute('role', 'button');
+            col.setAttribute('aria-pressed', course === courseFilter ? 'true' : 'false');
+            col.title = course + ': ' + n + ' student' + (n === 1 ? '' : 's') + ' (click to filter)';
+            col.innerHTML =
+                '<div class="bar-slot">' +
+                '<div class="bar3d" style="--h:' + Math.max(Math.round(n / max * 100), 8) + '%;--c:' + colorOf(course) + '">' +
+                '<span class="bar-val">' + n + '</span></div>' +
+                '</div>' +
+                '<div class="bar-name"></div>';
+            col.querySelector('.bar-name').textContent = course;
+            col.onclick = () => toggleCourse(course);
+            col.onkeydown = (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleCourse(course);
+                }
+            };
+            col.onpointerenter = () => setHoverCourse(course);
+            col.onpointerleave = () => setHoverCourse(null);
+            chart3d.appendChild(col);
+        }
+
+        legend.innerHTML = '';
+        for (const [course, n] of entries) {
+            const li = document.createElement('li');
+            li.dataset.course = course;
+            if (course === courseFilter) li.classList.add('active');
+
+            const dot = document.createElement('span');
+            dot.className = 'dot';
+            dot.style.background = colorOf(course);
+
+            const name = document.createElement('span');
+            name.className = 'name';
+            name.textContent = course;
+
+            const num = document.createElement('span');
+            num.className = 'num';
+            num.innerHTML = '<b>' + n + '</b> &middot; ' + Math.round(n / total * 100) + '%';
+
+            li.append(dot, name, num);
+            li.onclick = () => toggleCourse(course);
+            li.onpointerenter = () => setHoverCourse(course);
+            li.onpointerleave = () => setHoverCourse(null);
+            legend.appendChild(li);
+        }
+
+        updateFilterHighlights();
+    }
+
+    /* ---------- edit ---------- */
+    function startEdit(student) {
+        editingId = student.id;
+        nameInput.value = student.name;
+        courseInput.value = student.course;
+        submitIcon.textContent = '\u2713';
+        submitLabel.textContent = 'Update Student';
+        cancelBtn.style.display = 'inline-flex';
+        formTitle.textContent = 'Editing student';
+        formHint.textContent = 'Editing an existing record. Press Cancel to add a new one instead.';
+        nameInput.focus();
+        render();
+    }
+
+    function cancelEdit() {
+        editingId = null;
+        form.reset();
+        submitIcon.textContent = '+';
+        submitLabel.textContent = 'Add Student';
+        cancelBtn.style.display = 'none';
+        formTitle.textContent = 'Add a student';
+        formHint.textContent = '';
+        render();
+    }
+
+    /* ---------- mutations ---------- */
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const body = { name: nameInput.value, course: courseInput.value };
+        const url = editingId === null ? '/api/students' : '/api/students/' + editingId;
+        const method = editingId === null ? 'POST' : 'PUT';
+        const wasEditing = editingId !== null;
+
+        submitBtn.disabled = true;
+        submitIcon.textContent = '\u2026';
+        submitLabel.textContent = 'Saving...';
+
+        try {
+            const res = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            if (res.ok) {
+                showToast(wasEditing ? 'Student updated' : 'Student added');
+                cancelEdit();
+                load();
+            } else {
+                showToast('Request failed: HTTP ' + res.status, false);
+            }
+        } finally {
+            submitBtn.disabled = false;
+            submitIcon.textContent = editingId === null ? '+' : '\u2713';
+            submitLabel.textContent = editingId === null ? 'Add Student' : 'Update Student';
+        }
+    });
+
+    cancelBtn.addEventListener('click', cancelEdit);
+
+    async function remove(id) {
+        const res = await fetch('/api/students/' + id, { method: 'DELETE' });
+        showToast(res.ok ? 'Student deleted' : 'Failed to delete: HTTP ' + res.status, res.ok);
+        load();
+    }
+
+    /* ---------- csv ---------- */
+    function exportCsv() {
+        if (students.length === 0) { showToast('Nothing to export', false); return; }
+        const cell = v => '"' + String(v).replace(/"/g, '""') + '"';
+        const csv = [['id', 'name', 'course'].map(cell).join(',')]
+            .concat(students.map(s => [s.id, s.name, s.course].map(cell).join(',')))
+            .join('\r\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'students.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Exported ' + students.length + ' students');
+    }
+
+    /* ---------- keyboard ---------- */
+    document.addEventListener('keydown', (e) => {
+        const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+        if (e.key === '/' && !typing) {
+            e.preventDefault();
+            searchInput.focus();
+        } else if (e.key === 'Escape') {
+            if (editingId !== null) cancelEdit();
+            else if (courseFilter || searchInput.value) clearFilters();
+        }
+    });
+
+    load();
+</script>
+</body>
+</html>
