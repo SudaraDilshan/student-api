@@ -1,0 +1,11 @@
+@startuml
+!theme plain
+title Database schema - ousldb
+
+entity "student" {
+  * id      : bigserial  <<PK>>
+  --
+  name   : varchar(255)
+  course : varchar(255)
+}
+@enduml

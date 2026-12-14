@@ -1,0 +1,25 @@
+@startuml
+!theme plain
+title DevSecOps pipeline - GitHub Actions
+
+start
+:Developer pushes to main;
+partition "Job 1 - build-test-analyze" {
+  :Checkout (fetch-depth 0);
+  :Set up JDK 17 (Temurin) + Maven cache;
+  :mvn verify  (compile + unit tests);
+  :SonarCloud analysis (SAST);
+}
+partition "Job 2 - security-scan" {
+  :docker build student-api:<SHA>;
+  :Trivy scan  (fail on CRITICAL);
+}
+partition "Job 3 - push-to-ecr" {
+  :Configure AWS credentials (secrets);
+  :Login to ECR;
+  :docker push :<short SHA>;
+}
+:Image ready in ECR;
+:EC2 pulls and runs the image;
+stop
+@enduml

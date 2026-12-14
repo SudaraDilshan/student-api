@@ -1,0 +1,19 @@
+@startuml
+!theme plain
+title Security group chaining
+
+actor "Admin\n(my IP only)" as admin
+component "EC2\nApp-SG" as ec2
+database "RDS\nDB-SG" as db
+cloud "Internet" as net
+
+net --> ec2 : TCP 8080 (public)
+admin --> ec2 : TCP 22 (SSH)
+ec2 --> db : TCP 5432
+note right of db
+  Inbound 5432 allowed ONLY
+  when the source is App-SG.
+  No rule from 0.0.0.0/0.
+end note
+net -[hidden]-> db
+@enduml

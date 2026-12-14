@@ -1,0 +1,52 @@
+@startuml
+!theme plain
+title AWS architecture - student-api
+
+actor "Student / User\n(browser)" as user
+actor "Developer" as dev
+
+cloud "GitHub" {
+  component "GitHub Actions\nDevSecOps pipeline" as gh
+  component "SonarCloud\nSAST" as sonar
+}
+
+package "AWS account 819435237687 - ap-southeast-2 (Sydney)" {
+  component "ECR\nstudent-api" as ecr
+
+  node "VPC ousl-vpc  10.0.0.0/16" {
+    component "Internet Gateway\nousl-igw" as igw
+
+    node "Public subnet  10.0.1.0/24  (AZ a)" {
+      component "EC2 ousl-app-server\nSpring Boot in Docker\n:n8080" as ec2
+    }
+
+    node "Private subnet  10.0.2.0/24  (AZ a)" {
+      database "RDS ousl-db\nPostgreSQL 16\nprimary" as db1
+    }
+
+    node "Private subnet  10.0.3.0/24  (AZ b)" {
+      database "RDS standby\n(AZ b)" as db2
+    }
+
+    component "App-SG\nin: 22, 8080\nout: all" as appsg
+    component "DB-SG\nin: 5432 from App-SG" as dbsg
+    component "ousl-public-rt" as prt
+    component "ousl-private-rt" as vrt
+  }
+}
+
+user --> igw : HTTP :8080
+igw --> ec2 : forwards to public subnet
+ec2 --> db1 : TCP 5432 + SSL
+db1 <..> db2 : Multi-AZ replication
+
+dev --> gh : git push main
+gh --> sonar : analyse
+gh --> ecr : docker push :<short SHA>
+ec2 --> ecr : docker pull
+
+appsg ..> ec2 : guards
+dbsg ..> db1 : guards
+prt ..> igw : 0.0.0.0/0
+vrt ..> db1 : local only
+@enduml
